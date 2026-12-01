@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"time"
 
 	"golang.org/x/oauth2"
 )
@@ -63,7 +64,11 @@ func (l Square) Exchange(ctx context.Context, params TokenRequestParams, opts ..
 	config.ClientID = params.ClientID
 	config.ClientSecret = params.ClientSecret
 	config.RedirectURL = params.RedirectURL
-	return config.Exchange(ctx, params.Code, opts...)
+	token, err := config.Exchange(ctx, params.Code, opts...)
+	if err != nil {
+		return token, err
+	}
+	return squareTokenWithExpiry(token), nil
 }
 
 func (l Square) TokenSourceAuthorizationCode(ctx context.Context, params TokenRequestParams) oauth2.TokenSource {
@@ -74,5 +79,41 @@ func (l Square) TokenSourceAuthorizationCode(ctx context.Context, params TokenRe
 	token := &oauth2.Token{
 		RefreshToken: params.RefreshToken,
 	}
-	return config.TokenSource(ctx, token)
+	return SquareTokenSource{config.TokenSource(ctx, token)}
+}
+
+// SquareTokenSource sets the expiry of the tokens Square returns: see
+// squareTokenWithExpiry.
+type SquareTokenSource struct {
+	ts oauth2.TokenSource
+}
+
+func (s SquareTokenSource) Token() (*oauth2.Token, error) {
+	token, err := s.ts.Token()
+	if err != nil {
+		return token, err
+	}
+	return squareTokenWithExpiry(token), nil
+}
+
+// Square doesn't return expires_in, only expires_at (RFC 3339). oauth2 only
+// reads expires_in, so without this the expiry stays zero and the token is
+// considered valid forever: it would never be refreshed.
+func squareTokenWithExpiry(token *oauth2.Token) *oauth2.Token {
+	if !token.Expiry.IsZero() {
+		return token
+	}
+
+	expiresAt, ok := token.Extra("expires_at").(string)
+	if !ok {
+		return token
+	}
+
+	expiry, err := time.Parse(time.RFC3339, expiresAt)
+	if err != nil {
+		return token
+	}
+
+	token.Expiry = expiry
+	return token
 }
