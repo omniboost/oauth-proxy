@@ -181,6 +181,16 @@ func Load() Providers {
 			WithName("myob"),
 		NewTripleseat().
 			WithName("tripleseat"),
+		NewSquare().
+			WithName("square-sandbox").
+			WithAuthURL("https://connect.squareupsandbox.com/oauth2/authorize").
+			WithTokenURL("https://connect.squareupsandbox.com/oauth2/token").
+			WithRevokeURL("https://connect.squareupsandbox.com/oauth2/revoke"),
+		NewSquare().
+			WithName("square").
+			WithAuthURL("https://connect.squareup.com/oauth2/authorize").
+			WithTokenURL("https://connect.squareup.com/oauth2/token").
+			WithRevokeURL("https://connect.squareup.com/oauth2/revoke"),
 	}
 }
 
